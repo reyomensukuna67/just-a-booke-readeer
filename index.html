@@ -93,7 +93,14 @@ h1,.sub,#drop{animation:up .7s cubic-bezier(.2,.8,.2,1) backwards}.sub{animation
 #busy[hidden]{display:none}
 
 /* in-app free ebook catalogue */
-#catalog{margin:28px 0 34px;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 28px rgba(0,0,0,.06)}
+#catalog{margin:18px 0 34px;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 28px rgba(0,0,0,.06)}
+.tabbar{display:flex;gap:9px;margin:22px 0 18px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;width:fit-content;max-width:100%}
+.tabbtn{border:0;background:transparent;color:var(--mut);padding:10px 18px;border-radius:10px;font-weight:700;transition:.2s}
+.tabbtn.active{background:var(--acc);color:var(--accink);box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.tabpanel[hidden]{display:none!important}
+.panelintro{color:var(--mut);font-size:.9rem;margin:0 0 14px}
+#shelfPanel #drop{margin:0 0 26px}
+@media(max-width:560px){.tabbar{width:100%}.tabbtn{flex:1;padding:10px 8px}}
 .cathead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .cathead h2{font:700 1.45rem Georgia,serif;margin:0}
 #catsearchrow{display:flex;gap:8px;margin:16px 0 12px}
@@ -123,7 +130,12 @@ h1,.sub,#drop{animation:up .7s cubic-bezier(.2,.8,.2,1) backwards}.sub{animation
 <body>
 <div id="lib">
   <h1>📚 My Bookshelf</h1>
-  <p class="sub">Discover free books, download them into your library, or upload your own PDF, EPUB and TXT books.</p>
+  <p class="sub">Browse free books in the store, or open your personal shelf to read your collection.</p>
+  <nav class="tabbar" aria-label="Bookshelf sections" role="tablist">
+    <button class="tabbtn" id="storeTab" role="tab" aria-controls="storePanel" aria-selected="false">🌍 Free Library</button>
+    <button class="tabbtn active" id="shelfTab" role="tab" aria-controls="shelfPanel" aria-selected="true">📚 My Bookshelf</button>
+  </nav>
+  <section class="tabpanel" id="storePanel" role="tabpanel" aria-labelledby="storeTab" hidden>
   <section id="catalog">
     <div class="cathead"><h2>🌍 Free Book Library</h2><span class="pg">Free-to-download public-domain books</span></div>
     <div id="catsearchrow"><input id="catsearch" type="search" placeholder="Search titles, authors, or topics…"><button class="btn" id="catgo">Search</button></div>
@@ -140,12 +152,16 @@ h1,.sub,#drop{animation:up .7s cubic-bezier(.2,.8,.2,1) backwards}.sub{animation
     <button class="btn ghost" id="catmore" hidden>Load more books</button>
     <p class="pg" style="margin:14px 0 0">Catalogue powered by Gutendex / Project Gutenberg. Availability depends on the source website and public-domain rules in your country.</p>
   </section>
-  <div id="drop">
-    <button class="btn" id="up">Upload books</button>
-    <input type="file" id="file" accept=".pdf,.epub,.txt,application/pdf,application/epub+zip,text/plain" multiple hidden>
-    <div style="margin-top:8px;font-size:.9rem">or drop PDF / EPUB / TXT files here</div>
-  </div>
-  <div id="shelf"></div>
+  </section>
+  <section class="tabpanel" id="shelfPanel" role="tabpanel" aria-labelledby="shelfTab">
+    <p class="panelintro">Your downloaded and uploaded books live here. Open any cover to start reading.</p>
+    <div id="drop">
+      <button class="btn" id="up">＋ Upload books</button>
+      <input type="file" id="file" accept=".pdf,.epub,.txt,application/pdf,application/epub+zip,text/plain" multiple hidden>
+      <div style="margin-top:8px;font-size:.9rem">Add your own PDF, EPUB or TXT files</div>
+    </div>
+    <div id="shelf"></div>
+  </section>
 </div>
 
 <div id="reader" hidden>
@@ -163,6 +179,22 @@ const $=s=>document.querySelector(s);
 let db=null,R=null;
 const toast=(m,t=2600)=>{const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),t)};
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+
+/* ---------- top-level tabs ---------- */
+function showPanel(which){
+  const store=which==='store';
+  $('#storePanel').hidden=!store;
+  $('#shelfPanel').hidden=store;
+  $('#storeTab').classList.toggle('active',store);
+  $('#shelfTab').classList.toggle('active',!store);
+  $('#storeTab').setAttribute('aria-selected',String(store));
+  $('#shelfTab').setAttribute('aria-selected',String(!store));
+  try{localStorage.setItem('bookshelf-active-tab',store?'store':'shelf')}catch(e){}
+  if(store && !$('#catresults').children.length)loadCatalog();
+}
+$('#storeTab').addEventListener('click',()=>showPanel('store'));
+$('#shelfTab').addEventListener('click',()=>showPanel('shelf'));
 
 /* ---------- storage (IndexedDB) ---------- */
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('bookshelf',1);r.onupgradeneeded=()=>r.result.createObjectStore('books',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -269,7 +301,7 @@ $('#catgo').onclick=()=>{catQuery=$('#catsearch').value.trim();catTopic='';docum
 $('#catsearch').addEventListener('keydown',e=>{if(e.key==='Enter')$('#catgo').click()});
 document.querySelectorAll('.catfilter').forEach(btn=>btn.addEventListener('click',()=>{catTopic=btn.dataset.topic;catQuery='';$('#catsearch').value='';document.querySelectorAll('.catfilter').forEach(b=>b.classList.toggle('active',b===btn));loadCatalog()}));
 $('#catmore').onclick=()=>loadCatalog({reset:false});
-loadCatalog();
+/* Catalogue loads when its tab is opened, keeping the bookshelf uncluttered. */
 
 /* ---------- text pagination ---------- */
 function paginate(txt){
@@ -538,7 +570,7 @@ $('#snd').onclick=()=>{muted=!muted;try{localStorage.setItem('bs-muted',muted?'1
 syncSnd();
 
 /* ---------- init ---------- */
-(async()=>{try{db=await openDB()}catch(e){db=null}renderShelf()})();
+(async()=>{try{db=await openDB()}catch(e){db=null}renderShelf();let initial='shelf';try{initial=localStorage.getItem('bookshelf-active-tab')||'shelf'}catch(e){}showPanel(initial)})();
 </script>
 </body>
 </html>
