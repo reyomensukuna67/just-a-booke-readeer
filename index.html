@@ -48,9 +48,9 @@ h1{font:700 2rem Georgia,"Times New Roman",serif;margin:0 0 4px}
 #reader.fs.act .bar,#reader.fs .bar:hover{opacity:1}
 #stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #book{position:relative;perspective:2000px;transition:transform 1s cubic-bezier(.645,.045,.355,1);width:var(--bw);height:var(--ph)}
-.leaf{position:absolute;top:0;height:100%;width:var(--pw);left:var(--lx);transform-style:preserve-3d;transform-origin:left center;transition:transform 1s cubic-bezier(.645,.045,.355,1);will-change:transform}
+.leaf{position:absolute;top:0;height:100%;width:var(--pw);left:var(--lx);transform-style:preserve-3d;transform-origin:left center;transition:transform 1s cubic-bezier(.4,0,.2,1);will-change:transform}
 .leaf.fl{transform:rotateY(-180deg)}
-.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#fdfbf6;overflow:hidden;color:#2a2118}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#fdfbf6;overflow:hidden;color:#2a2118;box-shadow:0 0 1px rgba(70,45,20,.16)}
 .face.b{transform:rotateY(180deg)}
 .face::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.25),rgba(0,0,0,0) 9%)}
 .face.b::after{background:linear-gradient(270deg,rgba(0,0,0,.25),rgba(0,0,0,0) 9%)}
@@ -84,8 +84,8 @@ h1,.sub,#drop{animation:up .7s cubic-bezier(.2,.8,.2,1) backwards}.sub{animation
 .sc{position:relative;height:100%}
 .sf::after{display:none}.s0 .sf::after{display:block}
 .sf::before{opacity:var(--sh,0)}
-.cast{background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,0) 75%);opacity:0}
-.cast.l{background:linear-gradient(270deg,rgba(0,0,0,.55),rgba(0,0,0,0) 75%)}
+.cast{background:linear-gradient(90deg,rgba(25,16,9,.38),rgba(25,16,9,.12) 28%,rgba(0,0,0,0) 78%);opacity:0;filter:blur(2px)}
+.cast.l{background:linear-gradient(270deg,rgba(25,16,9,.38),rgba(25,16,9,.12) 28%,rgba(0,0,0,0) 78%)}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}.leaf,#book{transition-duration:.01s!important}}
 .ld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#a89580;font-size:.85rem}
 #book.dbl:not(.cl)::before{content:"";position:absolute;inset:-6px 0 -6px 0;background:#2a1b10;border-radius:6px;box-shadow:0 20px 50px rgba(0,0,0,.6);z-index:-1;transform:translateZ(-1px)}
@@ -256,38 +256,46 @@ function go(d){
   const m=d>0?R.cur:t;
   flipSound();R.cur=t;update();turn(m,d>0?1:-1);
 }
-/* Real page turn: the page is cut into hinged strips that bend like paper */
-const SEG=16;
+/* Natural page turn: a soft paper curl with a little hand-like hesitation */
+const SEG=20;
 function abortTurn(){const a=R&&R.anim;if(!a)return;a.T.remove();a.cast.remove();a.o.lf.style.visibility='';R.anim=null;R.pend=null}
 function turn(m,dir){
-  const o=R.leaves[m],bk=$('#book'),pw=R.pw,sw=pw/SEG,L=R.L;
+  const o=R.leaves[m],bk=$('#book'),pw=R.pw,L=R.L;
   const T=document.createElement('div');T.className='turner';T.style.zIndex=L+50;
+  T.style.left=getComputedStyle(o.lf).left;
   const cast=document.createElement('div');cast.className='cast';cast.style.zIndex=L+30;
-  let par=T;const segs=[];
-  for(let k=0;k<SEG;k++){
-    const s=document.createElement('div');s.className='seg'+(k?'':' s0');s.style.width=(sw+1)+'px';s.style.left=k?sw+'px':'0';
-    const mk=(src,off,c)=>{const f=document.createElement('div');f.className='face sf '+c;const q=document.createElement('div');q.className='sc';q.style.width=pw+'px';q.style.marginLeft=off+'px';src.childNodes.forEach(n=>q.appendChild(n.cloneNode(true)));f.appendChild(q);s.appendChild(f);return f};
-    segs.push({s,f:mk(o.f,-k*sw,'f'),b:mk(o.b,-(pw-(k+1)*sw),'b')});
-    par.appendChild(s);par=s;
-  }
-  bk.append(cast,T);o.lf.style.visibility='hidden';
+  const page=document.createElement('div');
+  page.style.cssText='position:absolute;inset:0;transform-style:preserve-3d;transform-origin:left center;will-change:transform;border-radius:1px 4px 4px 1px;';
+  const makeFace=(src,back)=>{
+    const f=document.createElement('div');f.className='face '+(back?'b':'f');
+    f.style.cssText='position:absolute;inset:0;overflow:hidden;background:#fdfbf6;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:inset '+(back?'-':'')+'5px 0 12px rgba(45,28,12,.10);';
+    if(back)f.style.transform='rotateY(180deg)';
+    src.childNodes.forEach(n=>f.appendChild(n.cloneNode(true)));
+    page.appendChild(f);
+  };
+  makeFace(o.f,false);makeFace(o.b,true);
+  T.appendChild(page);bk.append(cast,T);o.lf.style.visibility='hidden';
   const a={T,cast,o};R.anim=a;
-  const dur=1250,t0=performance.now(),A=75;
+  const dur=980,t0=performance.now();
+  const ease=x=>{
+    // Slow lift, confident sweep, then a gentle settle onto the next page.
+    if(x<.16){const q=x/.16;return .055*(q*q*(3-2*q))}
+    if(x>.88){const q=(x-.88)/.12;return .945+.055*(1-Math.pow(1-q,3))}
+    const q=(x-.16)/.72;return .055+.89*(q<.5?4*q*q*q:1-Math.pow(-2*q+2,3)/2);
+  };
   (function fr(now){
     if(!R||R.anim!==a)return;
     const x=Math.min(1,Math.max(0,(now-t0)/dur));
-    const e=x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
-    const p=dir>0?e:1-e;
-    const base=-180*p,rel=-A*Math.sin(2*Math.PI*p)/(SEG-1);
-    let cum=0;
-    segs.forEach((g,k)=>{
-      const ang=k?rel:base;g.s.style.transform='rotateY('+ang+'deg)';cum+=ang;
-      const sh=(.32*Math.abs(Math.sin(cum*Math.PI/180))).toFixed(3);
-      g.f.style.setProperty('--sh',sh);g.b.style.setProperty('--sh',sh);
-    });
+    const p=dir>0?ease(x):1-ease(x);
+    const angle=-180*p;
+    // The sheet bows slightly in the middle of the turn instead of rotating like a card.
+    const curl=Math.sin(Math.PI*p);
+    page.style.transform='rotateY('+angle+'deg) rotateZ('+(-1.15*curl)+'deg) translateZ('+(7*curl)+'px)';
+    page.style.filter='drop-shadow('+(7+10*curl)+'px '+(5+3*curl)+'px '+(8+9*curl)+'px rgba(0,0,0,'+(.16+.16*curl)+'))';
+    page.style.borderRadius=(1+5*curl)+'px '+(4+8*curl)+'px '+(4+8*curl)+'px 1px';
     cast.classList.toggle('l',p>=.5);
     cast.style.transform='translateX('+(p<.5?0:-pw)+'px)';
-    cast.style.opacity=(.5*Math.sin(Math.PI*p)).toFixed(3);
+    cast.style.opacity=(.12+.32*curl).toFixed(3);
     if(x<1)requestAnimationFrame(fr);
     else{T.remove();cast.remove();o.lf.style.visibility='';R.anim=null;const q=R.pend;R.pend=null;if(q)go(q)}
   })(t0);
@@ -353,7 +361,7 @@ $('#reader').addEventListener('mousemove',()=>{const el=$('#reader');el.classLis
 let rz;new ResizeObserver(()=>{clearTimeout(rz);rz=setTimeout(()=>{if(R&&R.n)build()},150)}).observe($('#stage'));
 $('#fsb').addEventListener('click',()=>{});
 
-/* ---------- sound ---------- */
+/* ---------- sound: quiet, warm paper flutter rather than a harsh synthetic scrape ---------- */
 let actx=null,muted=false;
 try{muted=localStorage.getItem('bs-muted')==='1'}catch(e){}
 function flipSound(v=1){
@@ -361,17 +369,42 @@ function flipSound(v=1){
   try{
     actx=actx||new(window.AudioContext||window.webkitAudioContext)();
     if(actx.state==='suspended')actx.resume();
-    const sr=actx.sampleRate,len=.55,n=Math.floor(sr*len),buf=actx.createBuffer(1,n,sr),d=buf.getChannelData(0);
-    for(let i=0;i<n;i++){const x=i/n;d[i]=(Math.random()*2-1)*Math.sin(Math.PI*Math.pow(x,.7))*(1-x*.6)*(.75+.25*Math.sin(i*.02))}
-    const src=actx.createBufferSource();src.buffer=buf;
-    const f=actx.createBiquadFilter();f.type='bandpass';f.Q.value=.7;
-    const t=actx.currentTime;f.frequency.setValueAtTime(900,t);f.frequency.exponentialRampToValueAtTime(3800,t+len);
-    const g=actx.createGain();g.gain.value=.5*v;
-    src.connect(f);f.connect(g);g.connect(actx.destination);src.start(t);
-    const o=actx.createOscillator(),og=actx.createGain();
-    o.type='sine';o.frequency.setValueAtTime(130,t+.62);o.frequency.exponentialRampToValueAtTime(55,t+.8);
-    og.gain.setValueAtTime(0,t);og.gain.setValueAtTime(.22*v,t+.62);og.gain.exponentialRampToValueAtTime(.001,t+.85);
-    o.connect(og);og.connect(actx.destination);o.start(t+.6);o.stop(t+.9);
+    const t=actx.currentTime;
+    const master=actx.createGain();
+    master.gain.setValueAtTime(.0001,t);
+    master.gain.linearRampToValueAtTime(.22*v,t+.035);
+    master.gain.exponentialRampToValueAtTime(.0001,t+.72);
+    master.connect(actx.destination);
+
+    // Soft broadband paper movement, shaped into a short airy rustle.
+    const duration=.62,n=Math.floor(actx.sampleRate*duration);
+    const buffer=actx.createBuffer(1,n,actx.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<n;i++){
+      const x=i/n;
+      const envelope=Math.pow(Math.sin(Math.PI*x),1.7)*(1-.28*x);
+      data[i]=(Math.random()*2-1)*envelope;
+    }
+    const noise=actx.createBufferSource();noise.buffer=buffer;
+    const filter=actx.createBiquadFilter();filter.type='bandpass';
+    filter.frequency.setValueAtTime(1050,t);
+    filter.frequency.exponentialRampToValueAtTime(2100,t+.22);
+    filter.frequency.exponentialRampToValueAtTime(850,t+.62);
+    filter.Q.value=.55;
+    const ng=actx.createGain();ng.gain.value=.42;
+    noise.connect(filter);filter.connect(ng);ng.connect(master);noise.start(t);
+
+    // Two tiny, soft page-edge flicks add the tactile "frrp" of paper.
+    [.075,.19].forEach((delay,j)=>{
+      const len=.105, count=Math.floor(actx.sampleRate*len);
+      const b=actx.createBuffer(1,count,actx.sampleRate),d=b.getChannelData(0);
+      for(let i=0;i<count;i++){
+        const x=i/count;d[i]=(Math.random()*2-1)*Math.sin(Math.PI*x)*(.7+.3*Math.sin(i*.035));
+      }
+      const s=actx.createBufferSource();s.buffer=b;
+      const f=actx.createBiquadFilter();f.type='lowpass';f.frequency.value=j?1900:2600;
+      const g=actx.createGain();g.gain.value=.16;
+      s.connect(f);f.connect(g);g.connect(master);s.start(t+delay);
+    });
   }catch(e){}
 }
 function syncSnd(){$('#snd').textContent=muted?'🔇':'🔊'}
