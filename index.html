@@ -47,8 +47,8 @@ h1{font:700 2rem Georgia,"Times New Roman",serif;margin:0 0 4px}
 #reader.fs .bar{opacity:0}
 #reader.fs.act .bar,#reader.fs .bar:hover{opacity:1}
 #stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#book{position:relative;perspective:2600px;transition:transform .8s cubic-bezier(.4,.1,.2,1);width:var(--bw);height:var(--ph)}
-.leaf{position:absolute;top:0;height:100%;width:var(--pw);left:var(--lx);transform-style:preserve-3d;transform-origin:left center;transition:transform .9s cubic-bezier(.45,.05,.25,1)}
+#book{position:relative;perspective:2600px;transition:transform 1s cubic-bezier(.645,.045,.355,1);width:var(--bw);height:var(--ph)}
+.leaf{position:absolute;top:0;height:100%;width:var(--pw);left:var(--lx);transform-style:preserve-3d;transform-origin:left center;transition:transform 1s cubic-bezier(.645,.045,.355,1);will-change:transform}
 .leaf.fl{transform:rotateY(-180deg)}
 .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#fdfbf6;overflow:hidden;color:#2a2118}
 .face.b{transform:rotateY(180deg)}
@@ -57,6 +57,27 @@ h1{font:700 2rem Georgia,"Times New Roman",serif;margin:0 0 4px}
 .face img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
 .tp{width:500px;height:700px;padding:52px 48px;font:17px/1.55 Georgia,"Times New Roman",serif;white-space:pre-wrap;overflow:hidden;transform-origin:top left;text-align:justify;hyphens:auto}
 #meas{position:absolute;left:-9999px;top:0;visibility:hidden}
+.face{outline:1px solid transparent;transform-style:flat}
+.face::before{content:"";position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:2}
+.leaf.turn .face::before{animation:shade 1s ease-in-out}
+@keyframes shade{0%,100%{opacity:0}45%{opacity:.32}}
+.face img{opacity:0;transition:opacity .5s ease}.face img.in{opacity:1}
+.ld{background:linear-gradient(100deg,#f1ebdf 30%,#fffdf8 50%,#f1ebdf 70%);background-size:200% 100%;animation:sh 1.3s linear infinite;color:transparent}
+@keyframes sh{to{background-position:-200% 0}}
+#reader{animation:rin .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes rin{from{opacity:0;scale:1.04}to{opacity:1;scale:1}}
+#book.enter{animation:bin .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes bin{from{opacity:0;scale:.82;translate:0 40px}to{opacity:1;scale:1;translate:0 0}}
+.bk{animation:up .6s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes up{from{opacity:0;translate:0 28px;scale:.94}to{opacity:1;translate:0 0;scale:1}}
+h1,.sub,#drop{animation:up .7s cubic-bezier(.2,.8,.2,1) backwards}.sub{animation-delay:.08s}#drop{animation-delay:.16s}
+.btn,.bar button{transition:transform .15s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.btn:active,.bar button:active{transform:scale(.94)}
+#drop.over{transform:scale(1.02)}
+#toast{transform:translate(-50%,16px);transition:.35s cubic-bezier(.2,.8,.2,1)}#toast.on{transform:translate(-50%,0)}
+#rng{cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}.leaf,#book{transition-duration:.01s!important}}
 .ld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#a89580;font-size:.85rem}
 #book.dbl:not(.cl)::before{content:"";position:absolute;inset:-6px 0 -6px 0;background:#2a1b10;border-radius:6px;box-shadow:0 20px 50px rgba(0,0,0,.6);z-index:-1;transform:translateZ(-1px)}
 #busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:9;font-size:1.05rem}
@@ -76,7 +97,7 @@ h1{font:700 2rem Georgia,"Times New Roman",serif;margin:0 0 4px}
 </div>
 
 <div id="reader" hidden>
-  <div class="bar" id="top"><button id="back">← Library</button><div id="ttl"></div><button id="fsb">Fullscreen</button></div>
+  <div class="bar" id="top"><button id="back">← Library</button><div id="ttl"></div><button id="snd" title="Flip sound">🔊</button><button id="fsb">Fullscreen</button></div>
   <div id="stage"><div id="book"></div><div id="busy" hidden>Opening book…</div></div>
   <div class="bar" id="bot"><button id="prev">‹ Prev</button><input type="range" id="rng" min="0" max="1" value="0"><span id="lbl"></span><button id="next">Next ›</button></div>
 </div>
@@ -101,7 +122,7 @@ async function renderShelf(){
   books.sort((a,b)=>b.added-a.added);
   if(!books.length){const d=document.createElement('div');d.className='empty';d.textContent=db?'Your shelf is empty. Upload a book to begin.':'Storage isn’t available in this browser, so books can’t be saved.';sh.appendChild(d);return}
   for(const b of books){
-    const el=document.createElement('div');el.className='bk';
+    const el=document.createElement('div');el.className='bk';el.style.animationDelay=(books.indexOf(b)*70)+'ms';
     const cv=document.createElement('div');cv.className='cv'+(b.thumb?'':' t');
     if(b.thumb){const i=document.createElement('img');i.src=b.thumb;i.alt='';cv.appendChild(i)}else cv.textContent=b.name;
     const nm=document.createElement('div');nm.className='nm';nm.textContent=b.name;
@@ -174,7 +195,7 @@ async function openBook(id){
     }
   }catch(e){toast('Couldn’t open this book.');closeBook();return}
   R.page=Math.min(R.page,R.n-1);
-  $('#busy').hidden=true;build();
+  $('#busy').hidden=true;build();{const bk=$('#book');bk.classList.add('enter');setTimeout(()=>bk.classList.remove('enter'),950);flipSound(.6)}
 }
 function closeBook(){
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -222,8 +243,9 @@ function update(instant){
 function go(d){
   if(!R)return;const t=Math.max(0,Math.min(R.max,R.cur+d));if(t===R.cur)return;
   const m=d>0?R.cur:t,o=R.leaves[m];
-  if(o&&R.per===1||o&&Math.abs(t-R.cur)===1){o.moving=true;o.lf.style.zIndex=R.L+5;setTimeout(()=>{o.moving=false;if(R)o.lf.style.zIndex=m<R.cur?m:R.L-m},950)}
-  R.cur=t;update();
+  if(o){o.moving=true;o.lf.style.zIndex=R.L+5+((R.zc=(R.zc||0)+1)%50);o.lf.classList.add('turn');clearTimeout(o.mt);
+    o.mt=setTimeout(()=>{o.moving=false;o.lf.classList.remove('turn');if(R&&R.leaves[m]===o)o.lf.style.zIndex=m<R.cur?m:R.L-m},1050)}
+  flipSound();R.cur=t;update();
 }
 function seek(t){if(!R)return;R.cur=+t;update(true)}
 function fillLeaf(i){
@@ -238,7 +260,7 @@ function fillFace(el,idx){
     d.style.transform='scale('+(R.pw/500)+')';el.appendChild(d);return;
   }
   const ld=document.createElement('div');ld.className='ld';ld.textContent='…';el.appendChild(ld);
-  pdfPage(idx).then(url=>{if(R&&R.tok===tok){const im=new Image();im.alt='';im.src=url;ld.replaceWith(im)}}).catch(()=>{ld.textContent='Couldn’t render page'});
+  pdfPage(idx).then(url=>{if(R&&R.tok===tok){const im=new Image();im.alt='';im.onload=()=>requestAnimationFrame(()=>im.classList.add('in'));im.src=url;ld.replaceWith(im)}}).catch(()=>{ld.textContent='Couldn’t render page'});
 }
 async function pdfPage(idx){
   if(R.cache.has(idx))return R.cache.get(idx);
@@ -285,6 +307,31 @@ document.addEventListener('fullscreenchange',()=>{
 $('#reader').addEventListener('mousemove',()=>{const el=$('#reader');el.classList.add('act');clearTimeout(el.t);el.t=setTimeout(()=>el.classList.remove('act'),2500)});
 let rz;new ResizeObserver(()=>{clearTimeout(rz);rz=setTimeout(()=>{if(R&&R.n)build()},150)}).observe($('#stage'));
 $('#fsb').addEventListener('click',()=>{});
+
+/* ---------- sound ---------- */
+let actx=null,muted=false;
+try{muted=localStorage.getItem('bs-muted')==='1'}catch(e){}
+function flipSound(v=1){
+  if(muted)return;
+  try{
+    actx=actx||new(window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended')actx.resume();
+    const sr=actx.sampleRate,len=.55,n=Math.floor(sr*len),buf=actx.createBuffer(1,n,sr),d=buf.getChannelData(0);
+    for(let i=0;i<n;i++){const x=i/n;d[i]=(Math.random()*2-1)*Math.sin(Math.PI*Math.pow(x,.7))*(1-x*.6)*(.75+.25*Math.sin(i*.02))}
+    const src=actx.createBufferSource();src.buffer=buf;
+    const f=actx.createBiquadFilter();f.type='bandpass';f.Q.value=.7;
+    const t=actx.currentTime;f.frequency.setValueAtTime(900,t);f.frequency.exponentialRampToValueAtTime(3800,t+len);
+    const g=actx.createGain();g.gain.value=.5*v;
+    src.connect(f);f.connect(g);g.connect(actx.destination);src.start(t);
+    const o=actx.createOscillator(),og=actx.createGain();
+    o.type='sine';o.frequency.setValueAtTime(130,t+.62);o.frequency.exponentialRampToValueAtTime(55,t+.8);
+    og.gain.setValueAtTime(0,t);og.gain.setValueAtTime(.22*v,t+.62);og.gain.exponentialRampToValueAtTime(.001,t+.85);
+    o.connect(og);og.connect(actx.destination);o.start(t+.6);o.stop(t+.9);
+  }catch(e){}
+}
+function syncSnd(){$('#snd').textContent=muted?'🔇':'🔊'}
+$('#snd').onclick=()=>{muted=!muted;try{localStorage.setItem('bs-muted',muted?'1':'0')}catch(e){}syncSnd();if(!muted)flipSound()};
+syncSnd();
 
 /* ---------- init ---------- */
 (async()=>{try{db=await openDB()}catch(e){db=null}renderShelf()})();
